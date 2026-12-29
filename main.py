@@ -5,6 +5,8 @@ from webserver import server
 
 import network
 import machine
+from sys import print_exception
+
 import os
 from time import sleep
 import ugit
@@ -18,25 +20,32 @@ def draw_centered(t, font, display: ST7789):
 		round(display.height() / 2 - font.HEIGHT / 2))
 
 display = tft_config.config()
-if machine.reset_cause() == machine.SOFT_RESET:
+rtc_mem = machine.RTC().memory
+just_updated = rtc_mem() == b'upd'
+
+print(f"Last reset cause: {machine.reset_cause()}")
+if machine.reset_cause() == machine.SOFT_RESET and not just_updated:
 	draw_centered(":(", font, display)
 	print("[!!] Soft reset, possible crash; waiting 5 seconds")
 	sleep(5)
 
-draw_centered("[---]", font, display)
+rtc_mem(b'')
 try:
 	network.hostname("lizzy")
 	net = ugit.wificonnect()
-	draw_centered("[\x01--]", font, display)
-	chg = ugit.check_for_updates(isconnected=True)
-	if chg['new'] or chg['changed'] or chg['deleted']:
-		draw_centered("[\x01\x01-]", font, display)
-		ugit.safe_pull_all(isconnected=True)
+	if not just_updated:
+		draw_centered("[\x01--]", font, display)
+		chg = ugit.check_for_updates(isconnected=True)
+		if chg['new'] or chg['changed'] or chg['deleted']:
+			draw_centered("[\x01\x01-]", font, display)
+			ugit.safe_pull_all(isconnected=True)
+			draw_centered("[\x02\x02\x02]", font, display)
+			sleep(3)
+			rtc_mem(b'upd')
+			machine.reset()
 		draw_centered("[\x02\x02\x02]", font, display)
-		sleep(3)
-		machine.reset()
-	draw_centered("[\x02\x02\x02]", font, display)
-except:
+except Exception as e:
+	print_exception(e)
 	draw_centered("[-!-]", font, display)
 	sleep(2)
 

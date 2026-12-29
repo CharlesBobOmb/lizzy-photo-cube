@@ -1,0 +1,5 @@
+[tool.basedpyright]
+type = false
+
+[tool.ruff]
+type = false

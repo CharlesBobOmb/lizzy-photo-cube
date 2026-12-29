@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>&lt;3</title>
+		<style>
+			@import url('https://fonts.googleapis.com/css2?family=Dosis:wght@200..800&display=swap');
+			* {
+				margin: 0;
+				box-sizing: border-box;
+				font-family: "Dosis", sans-serif;
+				font-size: 4vmin;
+				padding: 0;
+				user-select: none;
+			}
+			:root {
+				--accent-color: #2196f3;
+				--accent-color-active: #a2d3fa;
+			}
+			,
+			html,
+			body {
+				height: 100vh;
+				position: relative;
+				width: 100vw;
+			}
+			button {
+				background: transparent;
+				border: none;
+			}
+			.bar {
+				background: var(--accent-color);
+				display: flex;
+				padding: 1ch 2ch;
+				color: white;
+				justify-content: space-evenly;
+				position: sticky;
+				width: 100vw;
+				align-items: center;
+			}
+			.bottom-bar {
+				bottom: 0;
+				position: fixed;
+			}
+			.top-bar {
+				top: 0;
+				justify-content: space-between;
+				box-shadow: 0 2px 2px #000b;
+			}
+			.image-list {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+				grid-auto-rows: min-content;
+				gap: 4px;
+				padding: 4px;
+			}
+			.image-list img {
+				background: gray;
+				width: 100%;
+				aspect-ratio: 1;
+			}
+			button.floating {
+				position: fixed;
+				right: 1ch;
+				bottom: 3ch;
+				border-radius: 50%;
+				font-size: 48px;
+				padding: 0.75ch;
+				box-shadow: 0 2px 2px #000b;
+				background: var(--accent-color);
+				border: none;
+				aspect-ratio: 1;
+				line-height: 0;
+				color: white;
+				transition: background 0.3s;
+			}
+			button.floating:active {
+				transition-duration: 0.1s;
+				background: var(--accent-color-active);
+			}
+			button:has(> svg) {
+				line-height: 0;
+			}
+			.top-bar div.action-group {
+				display: flex;
+				gap: 2ch;
+			}
+			#image-list-empty {
+				display: none;
+				color: gray;
+				text-align: center;
+				margin-top: 2ch;
+			}
+			.image-list:empty + #image-list-empty {
+				display: block;
+			}
+			#upload-image {
+				display: none;
+			}
+			.crop-canvas {
+				display: none;
+			}
+			img.uploading {
+				filter: contrast(0.5) brightness(0.2);
+			}
+			.icon {
+				line-height: 0;
+				color: white;
+				font-size: 32px;
+			}
+		</style>
+	</head>
+	<body>
+		<button class="floating" onclick="uploadImage()">
+			<svg
+				class="icon"
+				xmlns="http://www.w3.org/2000/svg"
+				width="1em"
+				height="1em"
+				viewBox="0 0 24 24"
+			>
+				<title>image-plus</title>
+				<g
+					fill="none"
+					stroke="currentColor"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					stroe-width="2"
+				>
+					<path
+						d="M16 5h6m-3-3v6m2 3.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"
+					/>
+					<path d="m21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+					<circle cx="9" cy="9" r="2" />
+				</g>
+			</svg>
+		</button>
+		<div class="bar top-bar">
+			<button id="love">
+				<svg class="icon" xmlns="http://www.w3.org/2000/svg" width="1em"
+					height="1em" viewBox="0 0 24 24" >
+					<title>heart</title>
+					<path
+						fill="none"
+						stroke="currentColor"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="2"
+						d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676a.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+					/>
+				</svg>
+			</button>
+			</div>
+		</div>
+		<div class="image-list"></div>
+		<span id="image-list-empty">
+			Nothing here... upload your first photos!
+		</span>
+		<div class="bar bottom-bar">
+			<span>
+				<span id="storage-used">? MB</span>/<span id="storage-total">? GB</span> (<span id="storage-number">?</span> photos)</span>
+		</div>
+		<input type="file" accept="image/jpeg" id="upload-image" multiple />
+		<script>
+			const imageUploader = document.getElementById("upload-image");
+			const images = document.getElementsByClassName("image-list")[0];
+
+			const meters = {
+				used: document.getElementById("storage-used"),
+				total: document.getElementById("storage-total"),
+				number: document.getElementById("storage-number")
+			}
+
+			const here = (path) => `http://${window.location.hostname}${path}`
+
+			async function api(path){
+				const response = await fetch(here(path))
+				if (!response.ok) throw new Error(`${response.status}: ${response.statusText}`);
+				const json = await response.json()
+				return json
+			}
+
+			async function updateStorage(){
+				const stats = await api("/stats")
+				meters.used.textContent = stats.used
+				meters.total.textContent = stats.total
+				meters.number.textContent = stats.number
+			}
+			function uploadImage() {
+				imageUploader.click();
+				imageUploader.addEventListener(
+					"change",
+					async () => {
+						if (imageUploader.files.length == 0) return;
+						async function prepareAndUpload(file){
+							let resolve, reject;
+							const promise = new Promise((res, rej) => { resolve = res; reject = rej; })
+
+							const drawCanvas = document.createElement("canvas");
+							drawCanvas.height = 240
+							drawCanvas.width = 240
+							const drawCanvasCtx = drawCanvas.getContext("2d");
+							const url = URL.createObjectURL(
+								file,
+							);
+							const image = new Image();
+							image.src = url;
+							await new Promise((res) => (image.onload = res));
+							const dim = Math.min(image.width, image.height);
+							drawCanvasCtx.drawImage(
+								image,
+								(image.width / 2) - dim / 2, (image.height / 2) - dim / 2,
+								dim, dim,
+								0,
+								0,
+								240,
+								240,
+							);
+
+							drawCanvas.toBlob((blob) => {
+								let data = new FormData();
+								data.append("image", blob)
+
+								const displayImage = document.createElement("img");
+								displayImage.src = URL.createObjectURL(blob);
+								images.appendChild(displayImage);
+								displayImage.classList.add("uploading");
+
+								displayImage.onclick = () => {
+									return el.remove()
+								}
+
+								fetch(
+									here('/images'),
+									{
+										body: data,
+										method: "POST",
+									},
+								)
+									.then(async (r) => {
+										if (!r.ok)
+											throw Error(`${r.status}: ${r.statusText}`)
+										id = (await r.json())[0]
+										displayImage.setAttribute("data-id", id)
+										displayImage.classList.remove(
+											"uploading",
+										);
+										displayImage.onclick = async () => {
+											displayImage.remove()
+											await fetch(here(`/images/${id}`), { method: "DELETE" })
+											updateStorage()
+										}
+										resolve();
+									})
+									.catch((e) => {
+										alert(
+											`An error occured!\nScreenshot the following:\n\n${e.message}\n${e.trace}`,
+										);
+										reject()
+									})
+							}, "image/jpeg", 0.7);
+							await promise
+						}
+						await Promise.allSettled([...imageUploader.files].map(f => prepareAndUpload(f)))
+						updateStorage()
+					},
+					{ once: true },
+				);
+			}
+
+			function createImage(id){
+				const el = document.createElement("img");
+				el.setAttribute("data-id", id)
+				el.src = here(`/images/${id}`);
+				el.onclick = async () => {
+					el.remove()
+					await fetch(here(`/images/${id}`), { method: "DELETE" })
+					updateStorage()
+				}
+				return el;
+			}
+			window.onload = async () => {
+				updateStorage()
+				const existingImages = JSON.parse(
+					await
+				 		(await fetch(here("/images")))
+								.text()
+				)
+					.map(id => createImage(id));
+
+				for (img of existingImages){
+					images.appendChild(img);
+				}
+			}
+		</script>
+	</body>
+</html>
